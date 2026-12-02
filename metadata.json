@@ -1,0 +1,6 @@
+{
+  "name": "BATIGPT",
+  "description": "Assistant IA bâtiment et construction propulsé par Gemini, avec test de connexion en direct et guide de configuration Firebase Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

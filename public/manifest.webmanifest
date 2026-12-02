@@ -1,0 +1,18 @@
+{
+  "name": "BATIGPT — Assistant IA Bâtiment",
+  "short_name": "BATIGPT",
+  "description": "Assistant IA bâtiment et construction 100 % gratuit, disponible dans le monde entier.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/assets/aistudio/BATIGPT___Votre_assistant_IA_1a12c3f5.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

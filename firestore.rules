@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Filet de sécurité global par défaut
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'moisekitoko76@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.keys().hasAll(['userId', 'role', 'text', 'assistant', 'timestampLabel', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'role', 'text', 'assistant', 'timestampLabel', 'latencyMs', 'error', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.role is string
+        && data.role.size() >= 1
+        && data.role.size() <= 10
+        && data.role in ['user', 'model']
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 20000
+        && data.assistant is string
+        && data.assistant.size() >= 1
+        && data.assistant.size() <= 40
+        && data.timestampLabel is string
+        && data.timestampLabel.size() >= 1
+        && data.timestampLabel.size() <= 20
+        && (!('latencyMs' in data) || (data.latencyMs is number && data.latencyMs >= 0 && data.latencyMs <= 600000))
+        && (!('error' in data) || data.error is bool)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSponsor(data) {
+      return data.keys().hasAll(['name', 'tagline', 'category', 'active', 'displayOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'tagline', 'category', 'websiteUrl', 'active', 'displayOrder', 'createdAt', 'updatedAt'])
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 80
+        && data.tagline is string
+        && data.tagline.size() >= 4
+        && data.tagline.size() <= 220
+        && data.category is string
+        && data.category.size() >= 2
+        && data.category.size() <= 60
+        && (!('websiteUrl' in data) || (
+          data.websiteUrl is string
+          && data.websiteUrl.size() >= 10
+          && data.websiteUrl.size() <= 300
+          && data.websiteUrl.matches('^https://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}.*$')
+        ))
+        && data.active is bool
+        && data.displayOrder is number
+        && data.displayOrder >= 0
+        && data.displayOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/messages/{messageId} {
+      allow get: if isValidId(userId)
+        && isValidId(messageId)
+        && isOwner(userId)
+        && existing().userId == request.auth.uid;
+
+      allow list: if isValidId(userId)
+        && isOwner(userId)
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if isValidId(userId)
+        && isValidId(messageId)
+        && isOwner(userId)
+        && isValidChatMessage(incoming(), userId)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(userId)
+        && isValidId(messageId)
+        && isOwner(userId)
+        && existing().userId == request.auth.uid;
+    }
+
+    match /sponsors/{sponsorId} {
+      allow get: if isValidId(sponsorId)
+        && ((resource != null && existing().active == true) || isAdmin());
+
+      allow list: if (resource.data.active == true) || isAdmin();
+
+      allow create: if isValidId(sponsorId)
+        && isAdmin()
+        && isValidSponsor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(sponsorId)
+        && isAdmin()
+        && isValidSponsor(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(sponsorId)
+        && isAdmin();
+    }
+  }
+}
